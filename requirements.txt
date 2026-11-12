@@ -1,0 +1,7 @@
+pyqt6>=6.0
+opencv-python>=4.5
+ultralytics>=8.0
+numpy>=1.23
+
+
+
