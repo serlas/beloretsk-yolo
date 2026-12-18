@@ -1,18 +1,23 @@
-import os
+from pathlib import Path
 import cv2
 import numpy as np
 
-try:
-    from ultralytics import YOLO
-except Exception as e:
-    YOLO = None
+def _load_weights(path):
+    # Previewing and saving images do not require PyTorch or Ultralytics.
+    try:
+        from ultralytics import YOLO
+    except ImportError as exc:
+        raise RuntimeError(
+            'Для детекции установите зависимости: python -m pip install -r requirements.txt'
+        ) from exc
+    return YOLO(str(path))
 
 
 class Detector:
     """Обёртка для модели YOLO (ultralytics).
 
     Методы:
-    - load_model(model_path=None)
+    - load_model(model_path)
     - process_frame(frame, overlay=True)
     """
 
@@ -21,21 +26,18 @@ class Detector:
         self.names = None
         self.device = 'cpu'
 
-    def load_model(self, model_path: str = None, device: str = None):
-        if YOLO is None:
-            raise RuntimeError('Пакет ultralytics не установлен. Установите через `pip install ultralytics`')
+    def load_model(self, model_path: str, device: str = None):
+        path = Path(model_path)
+        if not path.is_file():
+            raise FileNotFoundError(f'Файл весов не найден: {path}')
+        if path.suffix.lower() != '.pt':
+            raise ValueError('Выберите локальный файл весов .pt')
+        model = _load_weights(path.resolve())
+        # Leave the current model intact if the replacement cannot be loaded.
+        self.names = model.names
+        self.model = model
         if device:
             self.device = device
-        if model_path and os.path.exists(model_path):
-            self.model = YOLO(model_path)
-        else:
-            # use small pretrained if no path provided
-            self.model = YOLO('yolov8n.pt')
-        # try to read class names
-        try:
-            self.names = self.model.names
-        except Exception:
-            self.names = None
 
     def process_frame(self, frame: np.ndarray, overlay: bool = True, conf: float = 0.25):
         """Принимает BGR numpy frame, возвращает BGR annotated frame."""
@@ -43,9 +45,8 @@ class Detector:
             # ничего не делать, вернуть оригинал
             return frame
 
-        # ultralytics expects RGB
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        results = self.model.predict(rgb, imgsz=640, device=self.device, conf=conf)
+        # Ultralytics expects OpenCV/NumPy inputs in BGR order.
+        results = self.model.predict(frame, imgsz=640, device=self.device, conf=conf)
         # results is a list, берем первый
         if not results:
             return frame
