@@ -428,13 +428,11 @@ class MainWindow(QWidget):
         self.setLayout(layout)
 
     def load_model(self):
-        options = QFileDialog.Option.ReadOnly
-        file_path, _ = QFileDialog.getOpenFileName(self, 'Выберите файл модели (.pt) или оставьте пустым для pretrained', '', 'Model Files (*.pt);;All Files (*)')
+        file_path, _ = QFileDialog.getOpenFileName(self, 'Выберите доверенный файл весов', '', 'Model Files (*.pt)')
+        if not file_path:
+            return
         try:
-            if file_path:
-                self.detector.load_model(model_path=file_path)
-            else:
-                self.detector.load_model()  # pretrained
+            self.detector.load_model(model_path=file_path)
             QMessageBox.information(self, 'Готово', 'Модель загружена')
         except Exception as e:
             QMessageBox.critical(self, 'Ошибка', f'Не удалось загрузить модель:\n{e}')
@@ -788,7 +786,8 @@ class MainWindow(QWidget):
         path, _ = QFileDialog.getSaveFileName(self, 'Сохранить изображение', 'snapshot.png', 'PNG Files (*.png);;JPEG Files (*.jpg *.jpeg)')
         if path:
             try:
-                cv2.imwrite(path, self.current_frame)
+                if not cv2.imwrite(path, self.current_frame):
+                    raise OSError('OpenCV не записал файл. Проверьте путь и права доступа.')
                 QMessageBox.information(self, 'Сохранено', f'Изображение сохранено в {path}')
             except Exception as e:
                 QMessageBox.critical(self, 'Ошибка', f'Не удалось сохранить изображение:\n{e}')
@@ -924,10 +923,21 @@ class MainWindow(QWidget):
             pass
 
 
+def demo_frame():
+    """Generated BGR sample for preview; not the output of a trained model."""
+    frame = np.full((300, 480, 3), (38, 31, 26), dtype=np.uint8)
+    cv2.rectangle(frame, (50, 80), (175, 205), (205, 132, 59), -1)
+    cv2.circle(frame, (315, 142), 66, (72, 152, 238), -1)
+    return frame
+
+
 def main():
-    app = QApplication(sys.argv)
+    demo = '--demo' in sys.argv[1:]
+    app = QApplication([arg for arg in sys.argv if arg != '--demo'])
     win = MainWindow()
     win.show()
+    if demo:
+        win._show_frame(demo_frame())
     sys.exit(app.exec())
 
 

@@ -1,0 +1,4 @@
+# Lightweight preview: no Ultralytics, PyTorch or model weights.
+PyQt6>=6.8,<7
+opencv-python>=4.10,<5
+numpy>=1.26,<3
